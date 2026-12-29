@@ -19,6 +19,9 @@ class FakeGoogle {
   /// Whether to reject all requests because the user has to sign in again.
   bool isSessionExpired = false;
 
+  /// Whether all requests fail because there is no connection.
+  bool isOffline = false;
+
   /// Holds back all batch updates until it completes.
   Future<void>? writeDelay;
 
@@ -27,6 +30,7 @@ class FakeGoogle {
   Future<http.Response> _handle(http.Request request) async {
     final path = request.url.path;
     requestedPaths.add(path);
+    if (isOffline) throw http.ClientException('offline');
     if (isSessionExpired) {
       return _json({
         'error': {'code': 401, 'message': 'expired'},

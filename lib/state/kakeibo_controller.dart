@@ -70,6 +70,9 @@ final class KakeiboController extends ChangeNotifier {
   int _blockCount = 0;
   int _syncCount = 0;
 
+  /// Whether one of the [_syncCount] is a [refreshQuietly].
+  bool _isRefreshingQuietly = false;
+
   /// Completes when everything that has been asked of Google so far is done.
   Future<void> _lastSync = Future.value();
 
@@ -117,7 +120,9 @@ final class KakeiboController extends ChangeNotifier {
   bool get isBlocked => _blockCount > 0;
 
   /// Whether the app is reading or writing, possibly in the background.
-  bool get isSyncing => _syncCount > 0;
+  ///
+  /// Doesn't include [refreshQuietly].
+  bool get isSyncing => _syncCount > (_isRefreshingQuietly ? 1 : 0);
 
   /// The email address of the user, or null if nobody is signed in.
   String? get email => _email;
@@ -258,6 +263,27 @@ final class KakeiboController extends ChangeNotifier {
     final loadedAt = _loadedAt;
     if (!isSignedIn || loadedAt == null) return;
     if (DateTime.now().difference(loadedAt) > _maxAge) await refresh();
+  }
+
+  /// Looks for changes by others, without showing that it does so.
+  ///
+  /// Reports no problems either, because this happens again and again. The next
+  /// action of the user will. Only the end of the session can't be hidden.
+  Future<void> refreshQuietly() async {
+    if (_selectedFile == null || _syncCount > 0) return;
+    _syncCount++;
+    _isRefreshingQuietly = true;
+    final refresh = _lastSync.then((_) async {
+      try {
+        await _load(isQuiet: true);
+      } finally {
+        _syncCount--;
+        _isRefreshingQuietly = false;
+        _notifyIfAlive();
+      }
+    });
+    _lastSync = refresh.then((_) {}, onError: (_) {});
+    await refresh;
   }
 
   /// Shows [file] instead of the current one.
@@ -568,8 +594,8 @@ final class KakeiboController extends ChangeNotifier {
 
   /// Reads the selected file.
   ///
-  /// Reports errors through [loadError] or [notices].
-  Future<void> _load() async {
+  /// Reports errors through [loadError] or [notices], unless [isQuiet] is true.
+  Future<void> _load({bool isQuiet = false}) async {
     final file = _selectedFile;
     if (file == null) return;
     final generation = _generation;
@@ -585,6 +611,7 @@ final class KakeiboController extends ChangeNotifier {
       _updateRepository();
       _loadError = null;
       _loadedAt = DateTime.now();
+      if (isQuiet) return;
       if (data.unreadableRowCount > 0) {
         _showNotice('日付または金額を読み取れない行が${data.unreadableRowCount}件あります。');
       }
@@ -593,7 +620,8 @@ final class KakeiboController extends ChangeNotifier {
         _showNotice('スプレッドシートの並べ替えまたはプルダウンの更新ができませんでした。データの保存には影響しません。');
       }
     } on KakeiboException catch (e) {
-      if (generation == _generation) _handleLoadError(e);
+      if (generation != _generation) return;
+      if (!isQuiet || e is SignInRequiredException) _handleLoadError(e);
     }
   }
 

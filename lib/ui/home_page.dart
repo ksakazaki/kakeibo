@@ -32,8 +32,14 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
+  /// How often to look for changes by others.
+  ///
+  /// Google allows each user 60 reads a minute, of which each time takes two.
+  static const _refreshInterval = Duration(seconds: 30);
+
   late final StreamSubscription<String> _noticeSubscription;
   late final AppLifecycleListener _lifecycleListener;
+  Timer? _refreshTimer;
   late TabController _tabController;
   List<YearMonth> _months = [];
   String? _shownSpreadsheetId;
@@ -58,11 +64,25 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     // The sheet may have been edited elsewhere in the meantime.
     _lifecycleListener = AppLifecycleListener(
       onResume: _controller.refreshIfStale,
+      onShow: _startRefreshing,
+      onHide: _stopRefreshing,
+    );
+    _startRefreshing();
+  }
+
+  void _startRefreshing() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => _controller.refreshQuietly(),
     );
   }
 
+  void _stopRefreshing() => _refreshTimer?.cancel();
+
   @override
   void dispose() {
+    _stopRefreshing();
     _lifecycleListener.dispose();
     _noticeSubscription.cancel();
     _controller.removeListener(_onControllerChanged);

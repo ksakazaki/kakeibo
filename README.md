@@ -155,8 +155,9 @@ another spreadsheet is opened.
 While the OAuth consent screen is in testing, everyone who signs in must be added
 as a test user in Google Cloud.
 
-Changes by others appear after a refresh (更新 in the menu), after saving something, or when the app
-is reopened after more than a minute. They don't appear live.
+While the app is open, it looks for changes by others every 30 seconds, and
+also when it is reopened after more than a minute. 更新 in the menu does so at
+once.
 
 ## How saving works
 

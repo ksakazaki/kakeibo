@@ -263,6 +263,21 @@ void main() {
     expect(find.text('給料'), findsNothing);
   });
 
+  testWidgets('shows changes by others while it is open', (tester) async {
+    await openApp(tester);
+    file.items.cells.last[1] = '賞与';
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(find.text('賞与'), findsOneWidget);
+
+    // A lost connection doesn't interrupt the user.
+    google.isOffline = true;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(find.text('賞与'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('hides the items of a payment method from the menu', (
     tester,
   ) async {
