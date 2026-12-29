@@ -1,0 +1,4 @@
+// The iOS OAuth client ID from Google Cloud, without the ending
+// ".apps.googleusercontent.com". For example, for
+// "123-abc.apps.googleusercontent.com" enter "123-abc".
+GOOGLE_IOS_CLIENT_ID_PREFIX = REPLACE-WITH-IOS-CLIENT-ID

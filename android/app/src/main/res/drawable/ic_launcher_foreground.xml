@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The middle 72 of 108 units are what a launcher shows. -->
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
+        <path
+            android:pathData="M266 114A142 142 0 0 1 327 379"
+            android:strokeColor="#166DAF"
+            android:strokeWidth="76" />
+        <path
+            android:pathData="M309 388A142 142 0 0 1 138 335"
+            android:strokeColor="#F4AB00"
+            android:strokeWidth="76" />
+        <path
+            android:pathData="M128 318A142 142 0 0 1 138 177"
+            android:strokeColor="#8A73D2"
+            android:strokeWidth="76" />
+        <path
+            android:pathData="M150 161A142 142 0 0 1 246 114"
+            android:strokeColor="#0A9675"
+            android:strokeWidth="76" />
+    </group>
+</vector>

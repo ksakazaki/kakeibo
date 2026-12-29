@@ -1,0 +1,26 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+
+linter:
+  rules:
+    # The guidelines of Effective Dart that flutter_lints doesn't check.
+    - avoid_catches_without_on_clauses
+    - avoid_catching_errors
+    - avoid_classes_with_only_static_members
+    - avoid_equals_and_hash_code_on_mutable_classes
+    - avoid_positional_boolean_parameters
+    - avoid_types_on_closure_parameters
+    - comment_references
+    - directives_ordering
+    - omit_local_variable_types
+    - one_member_abstracts
+    - prefer_final_locals
+    - prefer_relative_imports
+    - unnecessary_lambdas
+    - use_setters_to_change_properties
+    - use_to_and_as_if_applicable
