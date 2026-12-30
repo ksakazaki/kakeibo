@@ -4,8 +4,8 @@ import 'new_spreadsheet.dart';
 import 'sheet_cells.dart';
 import 'sheet_schema.dart';
 
-const _summarySheetId = 5;
-const _sourceSheetId = 6;
+const _summarySheetId = 4;
+const _sourceSheetId = 5;
 
 const _unsetName = '未設定';
 

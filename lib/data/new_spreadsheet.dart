@@ -7,7 +7,6 @@ const _itemSheetId = 0;
 const _categorySheetId = 1;
 const _paymentMethodSheetId = 2;
 const _memberSheetId = 3;
-const _colorSheetId = 4;
 
 /// The title of the sheet with the items.
 const itemSheetTitle = 'データ';
@@ -43,7 +42,6 @@ sheets.Spreadsheet newSpreadsheet(String title) => sheets.Spreadsheet(
       (_categorySheetId, categorySheetTitle),
       (_paymentMethodSheetId, '支払方法'),
       (_memberSheetId, '名前'),
-      (_colorSheetId, '色'),
     ])
       sheets.Sheet(
         properties: sheets.SheetProperties(
@@ -63,14 +61,13 @@ List<sheets.Request> newSpreadsheetTableRequests() => [
   ..._tableRequests(_categorySheetId, categoryTable, const [
     (categoryColumn, 'TEXT'),
     (subcategoryColumn, 'TEXT'),
+    (colorColumn, 'TEXT'),
   ]),
   ..._tableRequests(_paymentMethodSheetId, paymentMethodTable, const [
     (paymentMethodColumn, 'TEXT'),
+    (colorColumn, 'TEXT'),
   ]),
-  ..._tableRequests(_memberSheetId, memberTable, const [(nameColumn, 'TEXT')]),
-  ..._tableRequests(_colorSheetId, colorTable, const [
-    (kindColumn, 'TEXT'),
-    (categoryColumn, 'TEXT'),
+  ..._tableRequests(_memberSheetId, memberTable, const [
     (nameColumn, 'TEXT'),
     (colorColumn, 'TEXT'),
   ]),

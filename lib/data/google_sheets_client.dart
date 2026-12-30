@@ -32,7 +32,6 @@ typedef _TableInfos = ({
   SheetTableInfo categories,
   SheetTableInfo paymentMethods,
   SheetTableInfo members,
-  SheetTableInfo colors,
 });
 
 typedef _Tables = ({
@@ -40,7 +39,6 @@ typedef _Tables = ({
   SheetTable categories,
   SheetTable paymentMethods,
   SheetTable members,
-  SheetTable colors,
 });
 
 const _itemColumns = [
@@ -53,8 +51,9 @@ const _itemColumns = [
   nameColumn,
   memoColumn,
 ];
-const _categoryColumns = [categoryColumn, subcategoryColumn];
-const _colorColumns = [kindColumn, categoryColumn, nameColumn, colorColumn];
+const _categoryColumns = [categoryColumn, subcategoryColumn, colorColumn];
+const _paymentMethodColumns = [paymentMethodColumn, colorColumn];
+const _memberColumns = [nameColumn, colorColumn];
 
 /// Reads and writes kakeibo spreadsheets.
 ///
@@ -108,7 +107,7 @@ final class GoogleSheetsClient {
         categories: _readCategories(tables.categories),
         paymentMethods: _readNames(tables.paymentMethods, paymentMethodColumn),
         members: _readNames(tables.members, nameColumn),
-        colors: _readColors(tables.colors),
+        colors: _readColors(tables),
         items: items,
       ),
       unreadableRowCount: unreadableRowCount,
@@ -238,6 +237,7 @@ final class GoogleSheetsClient {
       table.addRowRequests({
         categoryColumn: TextValue(category),
         subcategoryColumn: const TextValue(''),
+        colorColumn: const TextValue(''),
       }),
     );
   }
@@ -266,11 +266,13 @@ final class GoogleSheetsClient {
           : table.addRowRequests({
               categoryColumn: TextValue(category),
               subcategoryColumn: TextValue(subcategory),
+              // Each row has the color, so that it doesn't depend on one row.
+              colorColumn: TextValue(table.text(rowIndexes.first, colorColumn)),
             }),
     );
   }
 
-  /// Renames [oldName] in the category table, in all items and in the colors.
+  /// Renames [oldName] in the category table and in all items.
   Future<void> renameCategory(
     String spreadsheetId,
     String oldName,
@@ -290,11 +292,6 @@ final class GoogleSheetsClient {
       ),
       ...tables.items.fillColumnRequests(
         _categoryRowIndexes(tables.items, oldName),
-        categoryColumn,
-        newName,
-      ),
-      ...tables.colors.fillColumnRequests(
-        _categoryRowIndexes(tables.colors, oldName),
         categoryColumn,
         newName,
       ),
@@ -337,16 +334,11 @@ final class GoogleSheetsClient {
     ]);
   }
 
-  /// Removes [category] and its color. Items keep its name.
+  /// Removes [category]. Items keep its name.
   Future<void> deleteCategory(String spreadsheetId, String category) async {
-    final tables = await _readTables(spreadsheetId);
-    final rowIndexes = _requireCategoryRowIndexes(tables.categories, category);
-    await _write(spreadsheetId, [
-      ...tables.categories.deleteRowsRequests(rowIndexes),
-      ...tables.colors.deleteRowsRequests(
-        _categoryRowIndexes(tables.colors, category),
-      ),
-    ]);
+    final table = (await _readTables(spreadsheetId)).categories;
+    final rowIndexes = _requireCategoryRowIndexes(table, category);
+    await _write(spreadsheetId, table.deleteRowsRequests(rowIndexes));
   }
 
   /// Removes [subcategory] from the category table. Items keep its name.
@@ -431,7 +423,7 @@ final class GoogleSheetsClient {
     );
   }
 
-  /// Renames [oldName] in the payment methods, in all items and in the colors.
+  /// Renames [oldName] in the payment methods and in all items.
   Future<void> renamePaymentMethod(
     String spreadsheetId,
     String oldName,
@@ -454,23 +446,16 @@ final class GoogleSheetsClient {
         paymentMethodColumn,
         newName,
       ),
-      ...tables.colors.fillColumnRequests(
-        _colorRowIndexes(tables.colors, paymentMethodKey(oldName)),
-        nameColumn,
-        newName,
-      ),
     ]);
   }
 
-  /// Removes a payment method and its color. Items keep its name.
+  /// Removes a payment method. Items keep its name.
   Future<void> deletePaymentMethod(String spreadsheetId, String name) async {
-    final tables = await _readTables(spreadsheetId);
-    await _write(spreadsheetId, [
-      ..._deleteNameRequests(tables.paymentMethods, paymentMethodColumn, name),
-      ...tables.colors.deleteRowsRequests(
-        _colorRowIndexes(tables.colors, paymentMethodKey(name)),
-      ),
-    ]);
+    final table = (await _readTables(spreadsheetId)).paymentMethods;
+    await _write(
+      spreadsheetId,
+      _deleteNameRequests(table, paymentMethodColumn, name),
+    );
   }
 
   /// Adds a member called [name].
@@ -479,7 +464,7 @@ final class GoogleSheetsClient {
     await _write(spreadsheetId, _addNameRequests(table, nameColumn, name));
   }
 
-  /// Renames [oldName] in the members, in all items and in the colors.
+  /// Renames [oldName] in the members and in all items.
   Future<void> renameMember(
     String spreadsheetId,
     String oldName,
@@ -500,49 +485,35 @@ final class GoogleSheetsClient {
         nameColumn,
         newName,
       ),
-      ...tables.colors.fillColumnRequests(
-        _colorRowIndexes(tables.colors, memberKey(oldName)),
-        nameColumn,
-        newName,
-      ),
     ]);
   }
 
-  /// Removes a member and their color. Items keep the name.
+  /// Removes a member. Items keep the name.
   Future<void> deleteMember(String spreadsheetId, String name) async {
-    final tables = await _readTables(spreadsheetId);
-    await _write(spreadsheetId, [
-      ..._deleteNameRequests(tables.members, nameColumn, name),
-      ...tables.colors.deleteRowsRequests(
-        _colorRowIndexes(tables.colors, memberKey(name)),
-      ),
-    ]);
+    final table = (await _readTables(spreadsheetId)).members;
+    await _write(spreadsheetId, _deleteNameRequests(table, nameColumn, name));
   }
 
   /// Gives the tags of [key] the color [rgb], as 0xRRGGBB.
-  Future<void> setColor(String spreadsheetId, TagKey key, int rgb) async {
-    final table = (await _readTables(spreadsheetId)).colors;
-    final rowIndexes = _colorRowIndexes(table, key);
-    final color = formatHexColor(rgb);
-    await _write(
-      spreadsheetId,
-      rowIndexes.isNotEmpty
-          ? table.fillColumnRequests(rowIndexes, colorColumn, color)
-          : table.addRowRequests({
-              kindColumn: TextValue(key.kind.label),
-              categoryColumn: TextValue(key.category),
-              nameColumn: TextValue(key.name),
-              colorColumn: TextValue(color),
-            }),
-    );
-  }
+  Future<void> setColor(String spreadsheetId, TagKey key, int rgb) =>
+      _writeColor(spreadsheetId, key, formatHexColor(rgb));
 
   /// Gives the tags of [key] the default color again.
-  Future<void> resetColor(String spreadsheetId, TagKey key) async {
-    final table = (await _readTables(spreadsheetId)).colors;
+  Future<void> resetColor(String spreadsheetId, TagKey key) =>
+      _writeColor(spreadsheetId, key, '');
+
+  Future<void> _writeColor(
+    String spreadsheetId,
+    TagKey key,
+    String color,
+  ) async {
+    final tables = await _readTables(spreadsheetId);
+    final (table, column) = _nameTable(tables, key.kind);
+    final rowIndexes = _rowIndexesWith(table, column, key.name);
+    if (rowIndexes.isEmpty) _throwMissing(key.name);
     await _write(
       spreadsheetId,
-      table.deleteRowsRequests(_colorRowIndexes(table, key)),
+      table.fillColumnRequests(rowIndexes, colorColumn, color),
     );
   }
 
@@ -595,12 +566,9 @@ final class GoogleSheetsClient {
       paymentMethods: SheetTableInfo.find(
         spreadsheet,
         paymentMethodTable,
-        const [paymentMethodColumn],
+        _paymentMethodColumns,
       ),
-      members: SheetTableInfo.find(spreadsheet, memberTable, const [
-        nameColumn,
-      ]),
-      colors: SheetTableInfo.find(spreadsheet, colorTable, _colorColumns),
+      members: SheetTableInfo.find(spreadsheet, memberTable, _memberColumns),
     );
   }
 
@@ -610,7 +578,6 @@ final class GoogleSheetsClient {
     infos.categories.rangeString,
     infos.paymentMethods.rangeString,
     infos.members.rangeString,
-    infos.colors.rangeString,
   ];
 
   Future<List<sheets.ValueRange>> _readValues(
@@ -651,7 +618,6 @@ final class GoogleSheetsClient {
         categories: SheetTable(infos.categories, values[1]),
         paymentMethods: SheetTable(infos.paymentMethods, values[2]),
         members: SheetTable(infos.members, values[3]),
-        colors: SheetTable(infos.colors, values[4]),
       );
 
   /// The requests that sort the items by date and group the categories.
@@ -787,18 +753,30 @@ final class GoogleSheetsClient {
     for (var i = 0; i < table.rows.length; i++) table.text(i, column),
   }..remove('')).toList();
 
-  static Map<TagKey, int> _readColors(SheetTable table) => {
-    for (var i = 0; i < table.rows.length; i++)
-      for (final kind in TagKind.values)
-        if (kind.label == table.text(i, kindColumn))
-          (
-            kind: kind,
-            category: table.text(i, categoryColumn),
-            name: table.text(i, nameColumn),
-          ): ?parseHexColor(
-            table.text(i, colorColumn),
-          ),
-  };
+  /// The table with the names of this [kind], and the column that has them.
+  static (SheetTable, String) _nameTable(_Tables tables, TagKind kind) =>
+      switch (kind) {
+        TagKind.category => (tables.categories, categoryColumn),
+        TagKind.paymentMethod => (tables.paymentMethods, paymentMethodColumn),
+        TagKind.member => (tables.members, nameColumn),
+      };
+
+  /// The customized colors.
+  ///
+  /// A category can have several rows, of which the first with a color counts.
+  static Map<TagKey, int> _readColors(_Tables tables) {
+    final colors = <TagKey, int>{};
+    for (final kind in TagKind.values) {
+      final (table, column) = _nameTable(tables, kind);
+      for (var i = 0; i < table.rows.length; i++) {
+        final name = table.text(i, column);
+        final rgb = parseHexColor(table.text(i, colorColumn));
+        if (name.isEmpty || rgb == null) continue;
+        colors.putIfAbsent((kind: kind, name: name), () => rgb);
+      }
+    }
+    return colors;
+  }
 
   /// The requests that sort [table] by the position of [column] in [names].
   static List<sheets.Request> _reorderRequests(
@@ -855,7 +833,10 @@ final class GoogleSheetsClient {
     String name,
   ) {
     if (_rowIndexesWith(table, column, name).isNotEmpty) _throwDuplicate(name);
-    return table.addRowRequests({column: TextValue(name)});
+    return table.addRowRequests({
+      column: TextValue(name),
+      colorColumn: const TextValue(''),
+    });
   }
 
   static List<sheets.Request> _renameNameRequests(
@@ -921,13 +902,6 @@ final class GoogleSheetsClient {
 
   static List<int> _categoryRowIndexes(SheetTable table, String category) =>
       _rowIndexesWith(table, categoryColumn, category);
-
-  static List<int> _colorRowIndexes(SheetTable table, TagKey key) => [
-    for (final i in _rowIndexesWith(table, kindColumn, key.kind.label))
-      if (table.text(i, categoryColumn) == key.category &&
-          table.text(i, nameColumn) == key.name)
-        i,
-  ];
 
   static List<int> _subcategoryRowIndexes(
     SheetTable table,

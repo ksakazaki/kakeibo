@@ -87,19 +87,19 @@ matter, and you can add columns of your own.
 | Table            | Columns                                                  |
 | ---------------- | -------------------------------------------------------- |
 | `data`           | 日付, 内容, 大項目, 小項目, 金額, 支払方法, 名前, メモ   |
-| `categories`     | 大項目, 小項目                                           |
-| `paymentmethods` | 支払方法                                                 |
-| `members`        | 名前                                                     |
-| `colors`         | 種類, 大項目, 名前, 色                                   |
+| `categories`     | 大項目, 小項目, 色                                       |
+| `paymentmethods` | 支払方法, 色                                             |
+| `members`        | 名前, 色                                                 |
 
 - 金額 is negative for expenses and positive for income. The app formats it as
   `#,##0` whenever it adds or edits an item.
 - 名前 in `data` is the person who paid, and メモ is a one-line note.
-- 種類 is 大項目, 支払方法 or 名前. The name of a category goes into 大項目, and
-  that of a payment method or person into 名前.
-- 色 holds colors such as `#1E88E5`. In the sheet you can enter any color, not
-  just those the app offers. Items are shown on a card in the color of their
-  category.
+- `categories` has a row for each subcategory. A category without subcategories
+  has a row with a blank 小項目.
+- 色 holds a color such as `#1E88E5`, or is blank for the default color. In the
+  sheet you can enter any color, not just those the app offers. Items are shown
+  on a card in the color of their category. If a category has several rows, the
+  first one with a color counts.
 - The app keeps `data` sorted by date. It sorts the table when it loads the
   spreadsheet and finds rows out of order, and turns dates stored as text into
   real dates while doing so. Rows without a readable date go to the end.

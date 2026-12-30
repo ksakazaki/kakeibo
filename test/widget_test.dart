@@ -159,11 +159,10 @@ void main() {
         ],
       ],
       members: [
-        ['花子'],
+        ['花子', '#1E88E5'],
       ],
-      colors: [
-        ['大項目', '食費', '', '#E53935'],
-        ['名前', '', '花子', '#1E88E5'],
+      categories: [
+        ['食費', '外食', '#E53935'],
       ],
     );
     await openApp(tester);
@@ -322,9 +321,9 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(file.paymentMethods.body, [
-      ['カード'],
-      ['現金'],
+    expect([for (final row in file.paymentMethods.body) row.first], [
+      'カード',
+      '現金',
     ]);
   });
 
@@ -345,9 +344,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('#E95145'));
     await tester.pumpAndSettle();
 
-    expect(file.table('colors').body, [
-      ['支払方法', '', 'カード', '#E95145'],
-    ]);
+    expect(file.paymentMethods.body.last, ['カード', '#E95145']);
   });
 
   testWidgets('fills in the amount of a recurring payment', (tester) async {

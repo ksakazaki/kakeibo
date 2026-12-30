@@ -281,17 +281,15 @@ void main() {
     });
   });
 
-  test('renames a payment method in items and colors', () async {
+  test('renames a payment method in items and keeps its color', () async {
     useFile(
       FakeSpreadsheet.withData(
         items: [
           [_serial1, 'スーパー', '食費', '食料品', -3000, 'カード', '花子'],
         ],
-        members: [
-          ['花子'],
-        ],
-        colors: [
-          ['支払方法', '', 'カード', '#112233'],
+        paymentMethods: [
+          ['現金'],
+          ['カード', '#112233'],
         ],
       ),
     );
@@ -338,7 +336,7 @@ void main() {
     await client.addSubcategory('id', '食費', '菓子');
     await client.load('id');
 
-    expect(file.categories.body, [
+    expect(file.categories.body.map((row) => row.take(2)), [
       ['食費', '食料品'],
       ['食費', '外食'],
       ['食費', '菓子'],
@@ -353,7 +351,7 @@ void main() {
       ..add(['新規', '']);
     await client.reorderCategories('id', ['収入', '食費']);
 
-    expect(file.categories.body, [
+    expect(file.categories.body.map((row) => row.take(2)), [
       ['収入', '給与'],
       ['食費', '食料品'],
       ['食費', '外食'],
@@ -470,6 +468,17 @@ void main() {
 
     await client.editItem('id', _lunch(memo: '一人で'), _lunch());
     expect((await loadItems()).map((item) => item.memo), ['', '同僚と', '']);
+  });
+
+  test('a category keeps its color when its subcategories change', () async {
+    await client.setColor('id', categoryKey('食費'), 0x112233);
+    await client.addSubcategory('id', '食費', '菓子');
+    await client.deleteSubcategory('id', '食費', '食料品');
+    await client.deleteSubcategory('id', '食費', '外食');
+
+    expect((await client.load('id')).repository.colors, {
+      categoryKey('食費'): 0x112233,
+    });
   });
 
   test('renames a person in items too', () async {

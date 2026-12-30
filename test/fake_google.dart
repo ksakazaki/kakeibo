@@ -105,7 +105,6 @@ class FakeSpreadsheet {
       ['カード'],
     ],
     List<List<Object?>> members = const [],
-    List<List<Object?>> colors = const [],
   }) => FakeSpreadsheet(title, {
     0: FakeSheet('データ')
       ..setTable('data', const [
@@ -119,12 +118,10 @@ class FakeSpreadsheet {
         'メモ',
       ], items),
     1: FakeSheet('カテゴリ')
-      ..setTable('categories', const ['大項目', '小項目'], categories),
+      ..setTable('categories', const ['大項目', '小項目', '色'], categories),
     2: FakeSheet('支払方法')
-      ..setTable('paymentmethods', const ['支払方法'], paymentMethods),
-    3: FakeSheet('名前')..setTable('members', const ['名前'], members),
-    4: FakeSheet('色')
-      ..setTable('colors', const ['種類', '大項目', '名前', '色'], colors),
+      ..setTable('paymentmethods', const ['支払方法', '色'], paymentMethods),
+    3: FakeSheet('名前')..setTable('members', const ['名前', '色'], members),
   });
 
   factory FakeSpreadsheet.fromCreateRequest(Map<String, dynamic> json) =>
@@ -139,9 +136,6 @@ class FakeSpreadsheet {
   FakeSheet get items => sheets[0]!;
   FakeSheet get categories => sheets[1]!;
   FakeSheet get paymentMethods => sheets[2]!;
-
-  FakeSheet table(String name) =>
-      sheets.values.singleWhere((sheet) => sheet.tableName == name);
 
   Map<String, Object?> toJson() => {
     'sheets': [
