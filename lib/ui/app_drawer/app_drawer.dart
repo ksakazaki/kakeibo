@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../config.dart';
 import '../../data/google_drive_client.dart';
 import '../../data/item_filter.dart';
 import '../../data/item_repository.dart';
@@ -124,6 +125,14 @@ class AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.logout),
               dense: true,
               onTap: () => closeAnd(onSignOutTapped),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
+              child: Text(
+                'バージョン $appVersion',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           ],
         ),

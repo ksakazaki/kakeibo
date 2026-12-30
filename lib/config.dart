@@ -1,3 +1,6 @@
+/// The version that the app shows. Has to match the one in pubspec.yaml.
+const appVersion = '1.0.0';
+
 /// The OAuth client ID of the *web* application registered in Google Cloud.
 ///
 /// Android and the web version need it to sign in. It identifies the app and is

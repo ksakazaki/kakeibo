@@ -183,6 +183,8 @@ app is closed before the bar stops. Nothing can be saved offline.
 - `lib/ui`: screens and widgets
 - `test`: tests, which run against an in-memory Google Sheets
   (`fake_google.dart`)
+- `lib/config.dart`: the version shown at the bottom of the menu, which has to
+  match `pubspec.yaml`, and other constants
 - `design/app_icon.svg`: the original of the app icon. The icons in
   `android/app/src/main/res`, `ios/Runner/Assets.xcassets` and `web` are made
   from it, so replace them all if it changes.
