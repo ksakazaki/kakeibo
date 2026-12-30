@@ -46,15 +46,6 @@ final class SheetTableInfo {
     sheets.Spreadsheet spreadsheet,
     String name,
     List<String> requiredColumns,
-  ) =>
-      tryFind(spreadsheet, name, requiredColumns) ??
-      (throw KakeiboException('スプレッドシートにテーブル「$name」が見つかりません。'));
-
-  /// Like [SheetTableInfo.find], but returns null if there is no such table.
-  static SheetTableInfo? tryFind(
-    sheets.Spreadsheet spreadsheet,
-    String name,
-    List<String> requiredColumns,
   ) {
     for (final sheet in spreadsheet.sheets ?? <sheets.Sheet>[]) {
       for (final table in sheet.tables ?? <sheets.Table>[]) {
@@ -100,7 +91,7 @@ final class SheetTableInfo {
         );
       }
     }
-    return null;
+    throw KakeiboException('スプレッドシートにテーブル「$name」が見つかりません。');
   }
 
   /// The columns of the table from its header downwards, in A1 notation.
@@ -152,9 +143,6 @@ final class SheetTable {
     final index = sheetRow - _firstBodyRow;
     return index >= 0 && index < rows.length ? index : null;
   }
-
-  /// Whether there is a column called [column].
-  bool hasColumn(String column) => info.columns.containsKey(column);
 
   /// The value in [column] as the API returned it.
   Object? cell(int index, String column) => rows[index][info.columns[column]!];
@@ -428,74 +416,6 @@ final class SheetTable {
     }
     return runs;
   }
-}
-
-/// The requests that add a text column to the right of a table.
-///
-/// A new sheet column is inserted for it, so that nothing beside the table is
-/// overwritten.
-List<sheets.Request> addColumnRequests(
-  SheetTableInfo table,
-  String name, {
-  required int? sheetColumnCount,
-}) {
-  final column = table.endColumn;
-  return [
-    if (sheetColumnCount != null && column >= sheetColumnCount)
-      // Columns can only be inserted before an existing one.
-      sheets.Request(
-        appendDimension: sheets.AppendDimensionRequest(
-          sheetId: table.sheetId,
-          dimension: 'COLUMNS',
-          length: 1,
-        ),
-      )
-    else
-      sheets.Request(
-        insertDimension: sheets.InsertDimensionRequest(
-          inheritFromBefore: true,
-          range: sheets.DimensionRange(
-            sheetId: table.sheetId,
-            dimension: 'COLUMNS',
-            startIndex: column,
-            endIndex: column + 1,
-          ),
-        ),
-      ),
-    // The header cell becomes the name of the table column.
-    sheets.Request(
-      updateCells: sheets.UpdateCellsRequest(
-        fields: 'userEnteredValue',
-        start: sheets.GridCoordinate(
-          sheetId: table.sheetId,
-          rowIndex: table.headerRow,
-          columnIndex: column,
-        ),
-        rows: [
-          sheets.RowData(
-            values: [
-              sheets.CellData(userEnteredValue: TextValue(name).extendedValue),
-            ],
-          ),
-        ],
-      ),
-    ),
-    sheets.Request(
-      updateTable: sheets.UpdateTableRequest(
-        fields: 'range',
-        table: sheets.Table(
-          tableId: table.tableId,
-          range: sheets.GridRange(
-            sheetId: table.sheetId,
-            startRowIndex: table.headerRow,
-            endRowIndex: table.endRow,
-            startColumnIndex: table.startColumn,
-            endColumnIndex: column + 1,
-          ),
-        ),
-      ),
-    ),
-  ];
 }
 
 const _dropdownType = 'DROPDOWN';

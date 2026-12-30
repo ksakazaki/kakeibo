@@ -478,17 +478,6 @@ final class KakeiboController extends ChangeNotifier {
     write: (id) => _sheetsClient.resetColor(id, key),
   );
 
-  /// Prepares a spreadsheet from before these features for names and colors.
-  ///
-  /// Throws a [KakeiboException] if it fails.
-  Future<void> addNamesAndColors() async {
-    final file = _selectedFile;
-    if (file == null) return;
-    await _whileBlocked(
-      () => _sync(() => _sheetsClient.addNamesAndColors(file.spreadsheetId)),
-    );
-  }
-
   /// Shows a change at once, and writes it to the sheet in the background.
   ///
   /// If that fails, the change is taken back, [undo] is called, and the user is

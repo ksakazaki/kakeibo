@@ -14,18 +14,14 @@ void showMessage(
 }
 
 /// Runs [action] and shows a message if it fails.
-///
-/// Returns whether it succeeded.
-Future<bool> runAndReport(
+Future<void> runAndReport(
   BuildContext context,
   Future<void> Function() action,
 ) async {
   try {
     await action();
-    return true;
   } on KakeiboException catch (e) {
     if (context.mounted) showMessage(context, e.message);
-    return false;
   }
 }
 

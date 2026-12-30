@@ -207,7 +207,6 @@ extension RepositoryChanges on ItemRepository {
     paymentMethods: paymentMethods ?? this.paymentMethods,
     members: members ?? this.members,
     colors: colors ?? this.colors,
-    supportsNamesAndColors: supportsNamesAndColors,
     items: items ?? this.items,
   );
 }

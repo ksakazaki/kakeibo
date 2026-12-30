@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final now = DateTime.now();
-    expect(file.items.body.last, [
+    expect(file.items.body.last.take(6), [
       dateToSerial(now),
       '昼食',
       '食費',
@@ -139,7 +139,7 @@ void main() {
     await tester.tap(find.byTooltip('保存'));
     await tester.pumpAndSettle();
 
-    expect(file.items.body.last.last, '太郎');
+    expect(file.items.body.last[6], '太郎');
   });
 
   testWidgets('shows items in the color of their category, with an icon '
@@ -328,9 +328,7 @@ void main() {
     ]);
   });
 
-  testWidgets('sets a tag color, updating an older spreadsheet first', (
-    tester,
-  ) async {
+  testWidgets('sets a tag color', (tester) async {
     await openApp(tester);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
@@ -343,8 +341,6 @@ void main() {
     await tester.tap(find.text('カード'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('色を変更'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('更新'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('#E95145'));
     await tester.pumpAndSettle();

@@ -15,13 +15,14 @@ final _day2 = DateTime(2026, 12, 2);
 final _serial1 = dateToSerial(_day1);
 final _serial2 = dateToSerial(_day2);
 
-Item _lunch({int amount = -900, DateTime? date}) => Item(
+Item _lunch({int amount = -900, DateTime? date, String memo = ''}) => Item(
   date: date ?? _day2,
   description: '昼食',
   category: '食費',
   subcategory: '外食',
   amount: amount,
   paymentMethod: '現金',
+  memo: memo,
 );
 
 void main() {
@@ -91,7 +92,14 @@ void main() {
   test('appends a row and formats its date and amount', () async {
     await client.addItem('id', _lunch(amount: -500));
 
-    expect(file.items.body.last, [_serial2, '昼食', '食費', '外食', -500, '現金']);
+    expect(file.items.body.last.take(6), [
+      _serial2,
+      '昼食',
+      '食費',
+      '外食',
+      -500,
+      '現金',
+    ]);
     // All amounts, and the date and amount of the new row.
     expect(file.items.formattedCells, [(1, 4), (3, 0), (3, 4)]);
     expect(await loadItems(), hasLength(3));
@@ -259,7 +267,7 @@ void main() {
     final empty = (await client.load(created.spreadsheetId)).repository;
     expect(empty.categories, isEmpty);
     expect(empty.paymentMethods, isEmpty);
-    expect(empty.supportsNamesAndColors, isTrue);
+    expect(empty.members, isEmpty);
 
     await client.addCategory(created.spreadsheetId, '食費');
     await client.addSubcategory(created.spreadsheetId, '食費', '外食');
@@ -396,7 +404,7 @@ void main() {
     await client.addItem('id', _lunch());
     await client.editItem('id', _lunch(), _lunch(amount: -1));
 
-    // The older one of the equal items stays the same.
+    // The first one of the equal items stays the same.
     expect([for (final row in file.items.body) row[4]], [-3000, -900, -1]);
   });
 
@@ -428,10 +436,6 @@ void main() {
         members: [
           ['花子'],
         ],
-        // From when subcategories had colors of their own.
-        colors: [
-          ['小項目', '食費', '外食', '#0000FF'],
-        ],
       ),
     );
     Future<Map<TagKey, int>> colors() async =>
@@ -459,72 +463,13 @@ void main() {
     expect(await colors(), isEmpty);
   });
 
-  test('prepares an older spreadsheet for names and colors', () async {
-    // Something the user keeps beside the table.
-    file.items.cells[1].add('メモ');
-    expect(
-      (await client.load('id')).repository.supportsNamesAndColors,
-      isFalse,
-    );
+  test('saves, changes and removes memos', () async {
+    await client.addItem('id', _lunch(memo: '一人で'));
+    await client.editItem('id', _lunch(), _lunch(memo: '同僚と'));
+    expect((await loadItems()).map((item) => item.memo), ['', '同僚と', '一人で']);
 
-    await client.addNamesAndColors('id');
-    await client.addMember('id', '太郎');
-    await client.addItem(
-      'id',
-      Item(
-        date: _day2,
-        description: 'パン',
-        category: '食費',
-        subcategory: '食料品',
-        amount: -300,
-        paymentMethod: '現金',
-        payer: '太郎',
-      ),
-    );
-
-    final repository = (await client.load('id')).repository;
-    expect(repository.supportsNamesAndColors, isTrue);
-    expect(repository.members, ['太郎']);
-    expect(repository.items.map((item) => item.payer), ['', '', '太郎']);
-    expect(file.items.cells[1].last, 'メモ');
-    expect(file.table('members').isHidden, isTrue);
-    expect(file.table('colors').isHidden, isTrue);
-    expect(file.categories.isHidden, isFalse);
-
-    // Nothing is left to do the second time.
-    await client.load('id');
-    google.onBatchUpdate = () => fail('unexpected write');
-    await client.addNamesAndColors('id');
-  });
-
-  test('adds a memo column when the first memo is saved', () async {
-    // Something the user keeps beside the table.
-    file.items.cells[1].add('自分用');
-    Item lunchWithMemo(String memo) => Item(
-      date: _day2,
-      description: '昼食',
-      category: '食費',
-      subcategory: '外食',
-      amount: -900,
-      paymentMethod: '現金',
-      memo: memo,
-    );
-    await client.editItem('id', _lunch(), lunchWithMemo('同僚と'));
-
-    expect(file.items.columns.last, 'メモ');
-    expect(file.items.cells[1].last, '自分用');
-    expect((await loadItems()).map((item) => item.memo), ['', '同僚と']);
-
-    await client.addItem('id', lunchWithMemo('一人で'));
-    await client.editItem('id', lunchWithMemo('同僚と'), _lunch());
-    expect((await loadItems()).map((item) => item.memo), ['', '', '一人で']);
-    expect(file.items.columns.where((name) => name == 'メモ'), hasLength(1));
-  });
-
-  test('adds no memo column without a memo', () async {
-    await client.addItem('id', _lunch());
-
-    expect(file.items.columns, isNot(contains('メモ')));
+    await client.editItem('id', _lunch(memo: '一人で'), _lunch());
+    expect((await loadItems()).map((item) => item.memo), ['', '同僚と', '']);
   });
 
   test('renames a person in items too', () async {

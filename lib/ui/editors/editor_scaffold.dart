@@ -180,8 +180,6 @@ Future<void> changeColor(
   required String name,
   required TagKey key,
 }) async {
-  final isSupported = await ensureNamesAndColors(context, controller);
-  if (!isSupported || !context.mounted) return;
   final current = controller.repository?.colors[key];
   final result = await pickColor(
     context,
@@ -194,27 +192,6 @@ Future<void> changeColor(
   } else {
     controller.resetColor(key);
   }
-}
-
-/// Makes sure that the spreadsheet can hold names and colors.
-///
-/// Asks before changing one that can't. Returns whether it can now.
-Future<bool> ensureNamesAndColors(
-  BuildContext context,
-  KakeiboController controller,
-) async {
-  if (controller.repository?.supportsNamesAndColors ?? false) return true;
-  final confirmed = await confirm(
-    context,
-    title: 'スプレッドシートの更新',
-    message:
-        '名前と色を保存するため、「data」テーブルに「名前」列を、'
-        'スプレッドシートに「名前」と「色」のシートを追加します。既存のデータは変更しません。',
-    confirmLabel: '更新',
-  );
-  if (!confirmed || !context.mounted) return false;
-  final succeeded = await runAndReport(context, controller.addNamesAndColors);
-  return succeeded && (controller.repository?.supportsNamesAndColors ?? false);
 }
 
 /// Shows [actions], and runs the one the user taps.

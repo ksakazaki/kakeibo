@@ -37,11 +37,6 @@ final class ItemRepository {
   /// The customized colors as 0xRRGGBB.
   final Map<TagKey, int> colors;
 
-  /// Whether the spreadsheet has everything needed for names and colors.
-  ///
-  /// Spreadsheets from before these features don't.
-  final bool supportsNamesAndColors;
-
   /// All items, oldest first. Items of one day keep their sheet order.
   final List<Item> items;
 
@@ -50,7 +45,6 @@ final class ItemRepository {
     required this.paymentMethods,
     this.members = const [],
     this.colors = const {},
-    this.supportsNamesAndColors = true,
     required List<Item> items,
   }) : items = _sortedByDate(items);
 

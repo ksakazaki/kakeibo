@@ -31,21 +31,18 @@ typedef _TableInfos = ({
   SheetTableInfo items,
   SheetTableInfo categories,
   SheetTableInfo paymentMethods,
-  SheetTableInfo? members,
-  SheetTableInfo? colors,
+  SheetTableInfo members,
+  SheetTableInfo colors,
 });
 
 typedef _Tables = ({
   SheetTable items,
   SheetTable categories,
   SheetTable paymentMethods,
-
-  // Null in spreadsheets from before names and colors were added.
-  SheetTable? members,
-  SheetTable? colors,
+  SheetTable members,
+  SheetTable colors,
 });
 
-/// Without the name and memo columns, which older spreadsheets don't have.
 const _itemColumns = [
   dateColumn,
   descriptionColumn,
@@ -53,6 +50,8 @@ const _itemColumns = [
   subcategoryColumn,
   amountColumn,
   paymentMethodColumn,
+  nameColumn,
+  memoColumn,
 ];
 const _categoryColumns = [categoryColumn, subcategoryColumn];
 const _colorColumns = [kindColumn, categoryColumn, nameColumn, colorColumn];
@@ -108,18 +107,8 @@ final class GoogleSheetsClient {
       repository: ItemRepository(
         categories: _readCategories(tables.categories),
         paymentMethods: _readNames(tables.paymentMethods, paymentMethodColumn),
-        members: switch (tables.members) {
-          final table? => _readNames(table, nameColumn),
-          null => const [],
-        },
-        colors: switch (tables.colors) {
-          final table? => _readColors(table),
-          null => const {},
-        },
-        supportsNamesAndColors:
-            tables.members != null &&
-            tables.colors != null &&
-            tables.items.hasColumn(nameColumn),
+        members: _readNames(tables.members, nameColumn),
+        colors: _readColors(tables.colors),
         items: items,
       ),
       unreadableRowCount: unreadableRowCount,
@@ -158,8 +147,7 @@ final class GoogleSheetsClient {
 
   /// Adds [item] below the other items.
   Future<void> addItem(String spreadsheetId, Item item) async {
-    final tables = await _readTablesFor(spreadsheetId, item);
-    _checkPayer(tables.items, item);
+    final tables = await _readTables(spreadsheetId);
     await _updateDropdowns(spreadsheetId, tables, _dropdownValues(item));
     await _write(spreadsheetId, [
       _amountFormatRequest(tables.items),
@@ -170,10 +158,8 @@ final class GoogleSheetsClient {
         subcategoryColumn: TextValue(item.subcategory),
         amountColumn: NumberValue(item.amount),
         paymentMethodColumn: TextValue(item.paymentMethod),
-        if (tables.items.hasColumn(nameColumn))
-          nameColumn: TextValue(item.payer),
-        if (tables.items.hasColumn(memoColumn))
-          memoColumn: TextValue(item.memo),
+        nameColumn: TextValue(item.payer),
+        memoColumn: TextValue(item.memo),
       }),
     ]);
   }
@@ -188,9 +174,8 @@ final class GoogleSheetsClient {
     Item newItem,
   ) async {
     if (oldItem == newItem) return;
-    final tables = await _readTablesFor(spreadsheetId, newItem);
+    final tables = await _readTables(spreadsheetId);
     final index = _findItem(tables.items, oldItem);
-    _checkPayer(tables.items, newItem);
     await _updateDropdowns(spreadsheetId, tables, _dropdownValues(newItem));
     final changedCells = {
       if (newItem.date != oldItem.date) dateColumn: DateValue(newItem.date),
@@ -215,8 +200,8 @@ final class GoogleSheetsClient {
 
   /// The request that formats all amounts like those in the app.
   ///
-  /// Goes along with every change of an item, because the rows may come from an
-  /// older version or have been entered in the sheet.
+  /// Goes along with every change of an item, because rows may have been
+  /// entered in the sheet.
   static sheets.Request _amountFormatRequest(SheetTable items) =>
       items.formatColumnRequest(amountColumn, amountCellFormat);
 
@@ -308,12 +293,11 @@ final class GoogleSheetsClient {
         categoryColumn,
         newName,
       ),
-      if (tables.colors case final colors?)
-        ...colors.fillColumnRequests(
-          _categoryRowIndexes(colors, oldName),
-          categoryColumn,
-          newName,
-        ),
+      ...tables.colors.fillColumnRequests(
+        _categoryRowIndexes(tables.colors, oldName),
+        categoryColumn,
+        newName,
+      ),
     ]);
   }
 
@@ -359,8 +343,9 @@ final class GoogleSheetsClient {
     final rowIndexes = _requireCategoryRowIndexes(tables.categories, category);
     await _write(spreadsheetId, [
       ...tables.categories.deleteRowsRequests(rowIndexes),
-      if (tables.colors case final colors?)
-        ...colors.deleteRowsRequests(_categoryRowIndexes(colors, category)),
+      ...tables.colors.deleteRowsRequests(
+        _categoryRowIndexes(tables.colors, category),
+      ),
     ]);
   }
 
@@ -433,7 +418,7 @@ final class GoogleSheetsClient {
 
   /// Puts the members in the order of [names].
   Future<void> reorderMembers(String spreadsheetId, List<String> names) async {
-    final table = _requireTable((await _readTables(spreadsheetId)).members);
+    final table = (await _readTables(spreadsheetId)).members;
     await _write(spreadsheetId, _reorderRequests(table, nameColumn, names));
   }
 
@@ -469,12 +454,11 @@ final class GoogleSheetsClient {
         paymentMethodColumn,
         newName,
       ),
-      if (tables.colors case final colors?)
-        ...colors.fillColumnRequests(
-          _colorRowIndexes(colors, paymentMethodKey(oldName)),
-          nameColumn,
-          newName,
-        ),
+      ...tables.colors.fillColumnRequests(
+        _colorRowIndexes(tables.colors, paymentMethodKey(oldName)),
+        nameColumn,
+        newName,
+      ),
     ]);
   }
 
@@ -483,16 +467,15 @@ final class GoogleSheetsClient {
     final tables = await _readTables(spreadsheetId);
     await _write(spreadsheetId, [
       ..._deleteNameRequests(tables.paymentMethods, paymentMethodColumn, name),
-      if (tables.colors case final colors?)
-        ...colors.deleteRowsRequests(
-          _colorRowIndexes(colors, paymentMethodKey(name)),
-        ),
+      ...tables.colors.deleteRowsRequests(
+        _colorRowIndexes(tables.colors, paymentMethodKey(name)),
+      ),
     ]);
   }
 
   /// Adds a member called [name].
   Future<void> addMember(String spreadsheetId, String name) async {
-    final table = _requireTable((await _readTables(spreadsheetId)).members);
+    final table = (await _readTables(spreadsheetId)).members;
     await _write(spreadsheetId, _addNameRequests(table, nameColumn, name));
   }
 
@@ -504,7 +487,7 @@ final class GoogleSheetsClient {
   ) async {
     final tables = await _readTables(spreadsheetId);
     final renameRequests = _renameNameRequests(
-      _requireTable(tables.members),
+      tables.members,
       nameColumn,
       oldName,
       newName,
@@ -512,18 +495,16 @@ final class GoogleSheetsClient {
     await _updateDropdowns(spreadsheetId, tables, {nameColumn: newName});
     await _write(spreadsheetId, [
       ...renameRequests,
-      if (tables.items.hasColumn(nameColumn))
-        ...tables.items.fillColumnRequests(
-          _rowIndexesWith(tables.items, nameColumn, oldName),
-          nameColumn,
-          newName,
-        ),
-      if (tables.colors case final colors?)
-        ...colors.fillColumnRequests(
-          _colorRowIndexes(colors, memberKey(oldName)),
-          nameColumn,
-          newName,
-        ),
+      ...tables.items.fillColumnRequests(
+        _rowIndexesWith(tables.items, nameColumn, oldName),
+        nameColumn,
+        newName,
+      ),
+      ...tables.colors.fillColumnRequests(
+        _colorRowIndexes(tables.colors, memberKey(oldName)),
+        nameColumn,
+        newName,
+      ),
     ]);
   }
 
@@ -531,15 +512,16 @@ final class GoogleSheetsClient {
   Future<void> deleteMember(String spreadsheetId, String name) async {
     final tables = await _readTables(spreadsheetId);
     await _write(spreadsheetId, [
-      ..._deleteNameRequests(_requireTable(tables.members), nameColumn, name),
-      if (tables.colors case final colors?)
-        ...colors.deleteRowsRequests(_colorRowIndexes(colors, memberKey(name))),
+      ..._deleteNameRequests(tables.members, nameColumn, name),
+      ...tables.colors.deleteRowsRequests(
+        _colorRowIndexes(tables.colors, memberKey(name)),
+      ),
     ]);
   }
 
   /// Gives the tags of [key] the color [rgb], as 0xRRGGBB.
   Future<void> setColor(String spreadsheetId, TagKey key, int rgb) async {
-    final table = _requireTable((await _readTables(spreadsheetId)).colors);
+    final table = (await _readTables(spreadsheetId)).colors;
     final rowIndexes = _colorRowIndexes(table, key);
     final color = formatHexColor(rgb);
     await _write(
@@ -557,122 +539,11 @@ final class GoogleSheetsClient {
 
   /// Gives the tags of [key] the default color again.
   Future<void> resetColor(String spreadsheetId, TagKey key) async {
-    final table = _requireTable((await _readTables(spreadsheetId)).colors);
+    final table = (await _readTables(spreadsheetId)).colors;
     await _write(
       spreadsheetId,
       table.deleteRowsRequests(_colorRowIndexes(table, key)),
     );
-  }
-
-  /// Adds what [ItemRepository.supportsNamesAndColors] asks for.
-  ///
-  /// As far as they are missing, these are a name column in the item table, and
-  /// two sheets with a table each.
-  Future<void> addNamesAndColors(String spreadsheetId) async {
-    final spreadsheet = await _readLayout(spreadsheetId);
-    final items = SheetTableInfo.find(spreadsheet, itemTable, _itemColumns);
-    final members = SheetTableInfo.tryFind(spreadsheet, memberTable, const [
-      nameColumn,
-    ]);
-    final colors = SheetTableInfo.tryFind(
-      spreadsheet,
-      colorTable,
-      _colorColumns,
-    );
-
-    final properties = [
-      for (final sheet in spreadsheet.sheets ?? <sheets.Sheet>[])
-        ?sheet.properties,
-    ];
-    await _write(spreadsheetId, [
-      if (!items.columns.containsKey(nameColumn))
-        ..._addItemColumnRequests(spreadsheet, items, nameColumn),
-      if (members == null)
-        ..._addSheetRequests(
-          properties,
-          memberSheetTitle,
-          memberTableRequests,
-        ),
-      if (colors == null)
-        ..._addSheetRequests(properties, colorSheetTitle, colorTableRequests),
-    ]);
-  }
-
-  /// Reads the tables, after adding a memo column if [item] needs it.
-  Future<_Tables> _readTablesFor(String spreadsheetId, Item item) async {
-    final tables = await _readTables(spreadsheetId);
-    if (item.memo.isEmpty || tables.items.hasColumn(memoColumn)) return tables;
-
-    final spreadsheet = await _readLayout(spreadsheetId);
-    final items = SheetTableInfo.find(spreadsheet, itemTable, _itemColumns);
-    if (!items.columns.containsKey(memoColumn)) {
-      await _write(
-        spreadsheetId,
-        _addItemColumnRequests(spreadsheet, items, memoColumn),
-      );
-    }
-    return _readTables(spreadsheetId);
-  }
-
-  /// Reads where the tables are and how large the sheets are.
-  Future<sheets.Spreadsheet> _readLayout(String spreadsheetId) =>
-      translateReadErrors(
-        () => _sheetsApi.spreadsheets.get(
-          spreadsheetId,
-          $fields: 'sheets(properties(sheetId,title,gridProperties),tables)',
-        ),
-      );
-
-  /// The requests that add a column called [name] to the table [items].
-  static List<sheets.Request> _addItemColumnRequests(
-    sheets.Spreadsheet spreadsheet,
-    SheetTableInfo items,
-    String name,
-  ) {
-    final sheet = spreadsheet.sheets!.firstWhere(
-      (sheet) => (sheet.properties?.sheetId ?? 0) == items.sheetId,
-    );
-    return addColumnRequests(
-      items,
-      name,
-      sheetColumnCount: sheet.properties?.gridProperties?.columnCount,
-    );
-  }
-
-  /// The requests that add a hidden sheet with the given [content].
-  ///
-  /// Adds the sheet to [existing] as well, so that a second one doesn't get the
-  /// same ID.
-  static List<sheets.Request> _addSheetRequests(
-    List<sheets.SheetProperties> existing,
-    String title,
-    List<sheets.Request> Function(int sheetId) content,
-  ) {
-    final ids = {for (final sheet in existing) sheet.sheetId ?? 0};
-    final titles = {for (final sheet in existing) sheet.title};
-    var id = 1;
-    while (ids.contains(id)) {
-      id++;
-    }
-    var uniqueTitle = title;
-    for (var i = 2; titles.contains(uniqueTitle); i++) {
-      uniqueTitle = '$title$i';
-    }
-    final properties = sheets.SheetProperties(
-      sheetId: id,
-      title: uniqueTitle,
-      gridProperties: sheets.GridProperties(
-        rowCount: 1000,
-        columnCount: 26,
-        frozenRowCount: 1,
-      ),
-      hidden: true,
-    );
-    existing.add(properties);
-    return [
-      sheets.Request(addSheet: sheets.AddSheetRequest(properties: properties)),
-      ...content(id),
-    ];
   }
 
   /// Reads the current state of the tables, reliably enough to change them.
@@ -726,10 +597,10 @@ final class GoogleSheetsClient {
         paymentMethodTable,
         const [paymentMethodColumn],
       ),
-      members: SheetTableInfo.tryFind(spreadsheet, memberTable, const [
+      members: SheetTableInfo.find(spreadsheet, memberTable, const [
         nameColumn,
       ]),
-      colors: SheetTableInfo.tryFind(spreadsheet, colorTable, _colorColumns),
+      colors: SheetTableInfo.find(spreadsheet, colorTable, _colorColumns),
     );
   }
 
@@ -738,8 +609,8 @@ final class GoogleSheetsClient {
     infos.items.rangeString,
     infos.categories.rangeString,
     infos.paymentMethods.rangeString,
-    ?infos.members?.rangeString,
-    ?infos.colors?.rangeString,
+    infos.members.rangeString,
+    infos.colors.rangeString,
   ];
 
   Future<List<sheets.ValueRange>> _readValues(
@@ -774,17 +645,14 @@ final class GoogleSheetsClient {
     }
   }
 
-  static _Tables _toTables(_TableInfos infos, List<sheets.ValueRange> values) {
-    final members = infos.members;
-    final colors = infos.colors;
-    return (
-      items: SheetTable(infos.items, values[0]),
-      categories: SheetTable(infos.categories, values[1]),
-      paymentMethods: SheetTable(infos.paymentMethods, values[2]),
-      members: members == null ? null : SheetTable(members, values[3]),
-      colors: colors == null ? null : SheetTable(colors, values.last),
-    );
-  }
+  static _Tables _toTables(_TableInfos infos, List<sheets.ValueRange> values) =>
+      (
+        items: SheetTable(infos.items, values[0]),
+        categories: SheetTable(infos.categories, values[1]),
+        paymentMethods: SheetTable(infos.paymentMethods, values[2]),
+        members: SheetTable(infos.members, values[3]),
+        colors: SheetTable(infos.colors, values[4]),
+      );
 
   /// The requests that sort the items by date and group the categories.
   static List<sheets.Request> _sortRequests(_Tables tables) => [
@@ -814,10 +682,7 @@ final class GoogleSheetsClient {
         tables.paymentMethods,
         paymentMethodColumn,
       ),
-      nameColumn: switch (tables.members) {
-        final table? => _readNames(table, nameColumn),
-        null => <String>[],
-      },
+      nameColumn: _readNames(tables.members, nameColumn),
     };
     for (final MapEntry(key: column, value: name) in additions.entries) {
       final names = options[column]!;
@@ -896,8 +761,8 @@ final class GoogleSheetsClient {
       subcategory: table.text(index, subcategoryColumn),
       amount: amount,
       paymentMethod: table.text(index, paymentMethodColumn),
-      payer: table.hasColumn(nameColumn) ? table.text(index, nameColumn) : '',
-      memo: table.hasColumn(memoColumn) ? table.text(index, memoColumn) : '',
+      payer: table.text(index, nameColumn),
+      memo: table.text(index, memoColumn),
       rowIndex: table.sheetRow(index),
     );
   }
@@ -934,21 +799,6 @@ final class GoogleSheetsClient {
             table.text(i, colorColumn),
           ),
   };
-
-  /// Throws if [table] can't hold the payer of [item].
-  ///
-  /// Someone may have removed the name column since the app last read it.
-  static void _checkPayer(SheetTable table, Item item) {
-    if (item.payer.isNotEmpty && !table.hasColumn(nameColumn)) {
-      throw const KakeiboException(
-        'スプレッドシートの「$itemTable」テーブルに「$nameColumn」列がありません。',
-      );
-    }
-  }
-
-  static SheetTable _requireTable(SheetTable? table) =>
-      table ??
-      (throw const KakeiboException('このスプレッドシートには、名前と色のための表がまだありません。'));
 
   /// The requests that sort [table] by the position of [column] in [names].
   static List<sheets.Request> _reorderRequests(

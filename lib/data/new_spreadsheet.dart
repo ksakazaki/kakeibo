@@ -15,12 +15,6 @@ const itemSheetTitle = 'データ';
 /// The title of the sheet with the categories.
 const categorySheetTitle = 'カテゴリ';
 
-/// The title of the sheet with the members.
-const memberSheetTitle = '名前';
-
-/// The title of the sheet with the tag colors.
-const colorSheetTitle = '色';
-
 /// The columns of the item table in a [newSpreadsheet], with their types.
 const newItemColumns = [
   (dateColumn, 'DATE'),
@@ -48,8 +42,8 @@ sheets.Spreadsheet newSpreadsheet(String title) => sheets.Spreadsheet(
       (_itemSheetId, itemSheetTitle),
       (_categorySheetId, categorySheetTitle),
       (_paymentMethodSheetId, '支払方法'),
-      (_memberSheetId, memberSheetTitle),
-      (_colorSheetId, colorSheetTitle),
+      (_memberSheetId, '名前'),
+      (_colorSheetId, '色'),
     ])
       sheets.Sheet(
         properties: sheets.SheetProperties(
@@ -73,8 +67,13 @@ List<sheets.Request> newSpreadsheetTableRequests() => [
   ..._tableRequests(_paymentMethodSheetId, paymentMethodTable, const [
     (paymentMethodColumn, 'TEXT'),
   ]),
-  ...memberTableRequests(_memberSheetId),
-  ...colorTableRequests(_colorSheetId),
+  ..._tableRequests(_memberSheetId, memberTable, const [(nameColumn, 'TEXT')]),
+  ..._tableRequests(_colorSheetId, colorTable, const [
+    (kindColumn, 'TEXT'),
+    (categoryColumn, 'TEXT'),
+    (nameColumn, 'TEXT'),
+    (colorColumn, 'TEXT'),
+  ]),
 ];
 
 /// The request that formats the amounts, including those entered later.
@@ -93,19 +92,6 @@ sheets.Request _amountFormatRequest() {
     ),
   );
 }
-
-/// The requests that add the member table to an empty sheet.
-List<sheets.Request> memberTableRequests(int sheetId) =>
-    _tableRequests(sheetId, memberTable, const [(nameColumn, 'TEXT')]);
-
-/// The requests that add the color table to an empty sheet.
-List<sheets.Request> colorTableRequests(int sheetId) =>
-    _tableRequests(sheetId, colorTable, const [
-      (kindColumn, 'TEXT'),
-      (categoryColumn, 'TEXT'),
-      (nameColumn, 'TEXT'),
-      (colorColumn, 'TEXT'),
-    ]);
 
 /// The requests that add an empty table called [name] to an empty sheet.
 List<sheets.Request> _tableRequests(

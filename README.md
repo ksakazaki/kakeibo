@@ -1,12 +1,13 @@
 # kakeibo
 
-A household budgeting app for Android, iOS and the web. All data lives in a Google Sheets
-spreadsheet; the app keeps no copy of its own. The only thing stored on the
-device is whose device it is.
+A household budgeting app for Android, iOS and the web, called かけいぼ on the
+device. All data lives in a Google Sheets spreadsheet, which can be shared with
+others. The app keeps no copy of its own. The only thing stored on the device is
+the name of the person who uses it.
 
-## First-time setup
+## Setup
 
-### 1. Generate the remaining platform files
+### 1. Generate the platform files
 
 This project contains only the Android and iOS files that differ from Flutter's
 defaults. In the project folder, run:
@@ -14,7 +15,6 @@ defaults. In the project folder, run:
 ```sh
 flutter create --platforms=android,ios --org com.example .
 flutter pub get
-dart format .
 flutter analyze
 flutter test
 ```
@@ -28,23 +28,32 @@ registered for another package name, replace `com.example` so that
 In the project that owns the web client ID in `lib/config.dart`:
 
 1. Enable the **Google Sheets API** and the **Google Drive API**.
-2. On the OAuth consent screen, add these scopes, and add yourself as a test
-   user while the app is in testing:
+2. On the OAuth consent screen, add these scopes:
    - `https://www.googleapis.com/auth/spreadsheets`
    - `https://www.googleapis.com/auth/drive.metadata.readonly`
-3. **Android:** create an OAuth client of type Android with the package name
+3. While the app is in testing, add everyone who signs in as a test user,
+   including yourself. Others get "Error 403: access_denied".
+4. **Android:** create an OAuth client of type Android with the package name
    and the SHA-1 of each signing key you use (`cd android && ./gradlew
    signingReport`).
-4. **iOS:** create an OAuth client of type iOS with the bundle ID, and enter its
+5. **iOS:** create an OAuth client of type iOS with the bundle ID, and enter its
    ID in `ios/Flutter/GoogleSignIn.xcconfig`. The iOS app can't sign in without
    it.
+6. **Web:** see below.
 
 If sign-in on Android closes right after you pick an account, the package name or
 SHA-1 usually doesn't match. Android reports this as if you had cancelled.
 
 ## Web version
 
-`web` contains everything that the web version needs. To try it out:
+In Google Cloud, open the **web** client whose ID is in `lib/config.dart`, and
+add these **Authorized JavaScript origins**:
+
+- `http://localhost` and `http://localhost:7357`, to try it out
+- `https://<user>.github.io`, without the name of the repository, for GitHub
+  Pages
+
+To try it out:
 
 ```sh
 flutter run -d chrome --web-hostname localhost --web-port 7357
@@ -52,13 +61,9 @@ flutter run -d chrome --web-hostname localhost --web-port 7357
 
 To put it on GitHub Pages:
 
-1. In Google Cloud, open the **web** client whose ID is in `lib/config.dart`, and
-   add these **Authorized JavaScript origins**: `http://localhost`,
-   `http://localhost:7357` and `https://<user>.github.io`, without the name of
-   the repository.
-2. Push this folder as the root of a GitHub repository.
-3. In the repository, choose **Settings > Pages > Source > GitHub Actions**.
-4. Choose **Actions > Deploy web version > Run workflow**. The app is then at
+1. Push this folder as the root of a GitHub repository.
+2. In the repository, choose **Settings > Pages > Source > GitHub Actions**.
+3. Choose **Actions > Deploy web version > Run workflow**. The app is then at
    `https://<user>.github.io/<repository>/`.
 
 Anyone can open that page, but they only see spreadsheets that their own Google
@@ -66,82 +71,84 @@ account can access.
 
 Signing in opens a window, so the browser must allow pop-ups for the page. Google
 gives web pages access for one hour. After that, and whenever the page is loaded
-again, the user has to sign in again. Items that couldn't be saved because of that
-are offered again after signing in, unless the page has been closed.
+again, the user has to sign in again. Items that couldn't be saved because of
+that are offered again after signing in, unless the page has been closed.
 
 ## The spreadsheet
 
-The app lists spreadsheets with かけいぼ in their name and a table called `data`.
-Each needs these tables (**Format > Convert to table**), with these table and
-column names. Order and extra columns don't matter. "新しいかけいぼの作成" in the menu creates one.
+新しいかけいぼの作成 in the menu creates a spreadsheet with everything that the
+app needs. The app lists all spreadsheets that have かけいぼ in their name and a
+table called `data`.
 
-| Table            | Columns                                  |
-| ---------------- | ---------------------------------------- |
-| `data`           | 日付, 内容, 大項目, 小項目, 金額, 支払方法 |
-| `categories`     | 大項目, 小項目                           |
-| `paymentmethods` | 支払方法                                 |
+To set one up by hand, add these tables (**Format > Convert to table**). All
+tables and columns are required, with exactly these names. Their order doesn't
+matter, and you can add columns of your own.
 
-Names and tag colors need the following as well. If they are missing, the app
-offers to add them the first time you add a name or change a color:
+| Table            | Columns                                                  |
+| ---------------- | -------------------------------------------------------- |
+| `data`           | 日付, 内容, 大項目, 小項目, 金額, 支払方法, 名前, メモ   |
+| `categories`     | 大項目, 小項目                                           |
+| `paymentmethods` | 支払方法                                                 |
+| `members`        | 名前                                                     |
+| `colors`         | 種類, 大項目, 名前, 色                                   |
 
-| Table     | Columns                    |
-| --------- | -------------------------- |
-| `data`    | an additional column 名前  |
-| `members` | 名前                       |
-| `colors`  | 種類, 大項目, 名前, 色     |
-
-- メモ in `data` holds a one-line note about an item. If the column is missing, the
-  app adds it to the right of the table the first time a memo is saved.
 - 金額 is negative for expenses and positive for income. The app formats it as
   `#,##0` whenever it adds or edits an item.
+- 名前 in `data` is the person who paid, and メモ is a one-line note.
+- 種類 is 大項目, 支払方法 or 名前. The name of a category goes into 大項目, and
+  that of a payment method or person into 名前.
 - 色 holds colors such as `#1E88E5`. In the sheet you can enter any color, not
   just those the app offers. Items are shown on a card in the color of their
-  category, which its subcategories share. 種類 is 大項目, 支払方法 or 名前. Rows
-  with 小項目 are from an earlier version and can be deleted.
+  category.
 - The app keeps `data` sorted by date. It sorts the table when it loads the
   spreadsheet and finds rows out of order, and turns dates stored as text into
   real dates while doing so. Rows without a readable date go to the end.
-- In spreadsheets created by the app, all sheets are hidden except the one with
-  `data` and the summary. Show one with **View > Hidden sheets**. The app never
-  hides sheets that already exist.
 - In `data`, 大項目, 小項目, 支払方法 and 名前 are dropdowns. The app fills them
-  from the other tables each time it loads the spreadsheet, so names entered in
-  the sheet show up after the app has loaded it. A column stays plain text while
-  there is nothing to choose from. 小項目 offers the subcategories of all
-  categories. Dropdowns that take their options from a range are left alone.
+  from the other tables each time it loads the spreadsheet. A column stays plain
+  text while there is nothing to choose from. 小項目 offers the subcategories of
+  all categories. Dropdowns that take their options from a range are left alone.
+- In spreadsheets created by the app, all sheets are hidden except the one with
+  `data` and the summary. Show one with **View > Hidden sheets**.
+
+## Adding items
+
+While you enter the description, the app suggests past items and fills in the
+rest from the one you pick. If a payment recurs with the same amount, it is
+offered both with and without that amount. 続けて追加 saves an item and starts the
+next one with the same date and name.
 
 ## Changing the order
 
-All rows of a category move together in the `categories` table.
+The order is that of the rows in the sheet, so it applies to everyone.
 
-To reorder the items of a day, hold one and drag it. Their rows in `data` swap
-places, including the values in columns of your own. Formulas in rows that move
-are replaced by their current values.
+- **Items of a day:** hold an item and drag it.
+- **Categories, payment methods and names:** drag the handle on the right in
+  their edit screen. The subcategories of a category move along with it.
+- **Subcategories:** tap a category in its edit screen and choose
+  小項目を並べ替え.
 
-Drag the handle on the right of a category, payment method or name in its edit
-screen. For subcategories, tap a category and choose 小項目を並べ替え. The order is that of the rows in the sheet, so it applies to everyone.
-If you added columns of your own to those tables, their values move along, but
-formulas in them are replaced by their current values.
+Values in columns of your own move along. Formulas in rows that move are replaced
+by their current values.
 
 ## Summary
 
 Pull up the panel at the bottom of the screen, or tap it, to see the income and
-expenses of the month by category, subcategory and member. It covers all items,
+expenses of the month by category, subcategory and person. It covers all items,
 including those switched off in the menu.
 
 Spreadsheets created by the app also have a sheet 集計 with a pivot table of the
-same sums: categories and subcategories in rows, months and members in columns.
+same sums: categories and subcategories in rows, months and people in columns.
 It reads the hidden sheet 集計用データ, whose formulas add the position of each
 category, so that the rows follow the order in the app. The app reads neither of
-the two sheets, so you can change or delete them. Spreadsheets created by earlier
-versions keep the pivot table they have.
+the two sheets, so you can change or delete them.
 
-## Showing and hiding items
+## Showing and hiding
 
-In the menu, categories, payment methods and names can each be switched off. An
-item is shown only if its category, payment method and name are all switched on.
-A blank value counts as switched on. The choices last until the app is closed or
-another spreadsheet is opened.
+- Tap the year at the top to show or hide the months.
+- In the menu, categories, payment methods and names can each be switched off.
+  An item is shown only if its category, payment method and name are all switched
+  on. A blank value counts as switched on. The choices last until the app is
+  closed or another spreadsheet is opened.
 
 ## Sharing with others
 
@@ -152,12 +159,8 @@ another spreadsheet is opened.
 4. In 名前の編集, add a name for each person. Each device asks once whose it is,
    and uses that name for new items.
 
-While the OAuth consent screen is in testing, everyone who signs in must be added
-as a test user in Google Cloud.
-
-While the app is open, it looks for changes by others every 30 seconds, and
-also when it is reopened after more than a minute. 更新 in the menu does so at
-once.
+While the app is open, it looks for changes by others every 30 seconds, and also
+when it is reopened after more than a minute. 更新 in the menu does so at once.
 
 ## How saving works
 
@@ -170,30 +173,20 @@ If a row was changed in the sheet since the app read it, the app refuses to
 overwrite it. A change that can't be saved is taken back. If it was a new or
 edited item, a banner offers to try again with what was entered.
 
-Changes that are still being saved are only in memory, so they are lost if the app
-is closed before the bar stops. Nothing can be saved offline.
+Changes that are still being saved are only in memory, so they are lost if the
+app is closed before the bar stops. Nothing can be saved offline.
 
-## Code style
-
-The code follows [Effective Dart](https://dart.dev/effective-dart). Run `dart format .`
-and `flutter analyze` before committing; `analysis_options.yaml` enables the lint
-rules for it.
-
-## App icon
-
-The original is `design/app_icon.svg`. The icons in `android/app/src/main/res`
-and `ios/Runner/Assets.xcassets` are made from it, so replace them all if it
-changes.
-
-## Structure
+## Development
 
 - `lib/data`: Google sign-in, Drive and Sheets access, and data types
 - `lib/state`: the app's state, `KakeiboController`
 - `lib/ui`: screens and widgets
-- `test`: tests, which run against an in-memory Google Sheets (`fake_google.dart`)
+- `test`: tests, which run against an in-memory Google Sheets
+  (`fake_google.dart`)
+- `design/app_icon.svg`: the original of the app icon. The icons in
+  `android/app/src/main/res`, `ios/Runner/Assets.xcassets` and `web` are made
+  from it, so replace them all if it changes.
 
-## Moving to material_ui
-
-`package:flutter/material.dart` is deprecated since Flutter 3.47, but the app
-still uses it so that it also builds with slightly older versions. To move on, see
-the migration steps of the `material_ui` package, and update `google_fonts` to 9.
+The code follows [Effective Dart](https://dart.dev/effective-dart), and
+`analysis_options.yaml` enables the lint rules for it. Run `dart format .`,
+`flutter analyze` and `flutter test` before committing.

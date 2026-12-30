@@ -37,10 +37,8 @@ class MemberEditorScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _add(BuildContext context) async {
-    final isSupported = await ensureNamesAndColors(context, controller);
-    if (!isSupported || !context.mounted) return;
-    await addWithPrompt(
+  void _add(BuildContext context) {
+    addWithPrompt(
       context,
       title: '名前の追加',
       existingNames: controller.repository?.members ?? const [],

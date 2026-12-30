@@ -92,7 +92,6 @@ class FakeSpreadsheet {
   FakeSpreadsheet(this.title, this.sheets);
 
   /// A spreadsheet with the given body rows, columns in the app's own order.
-  /// Has no names and colors unless [members] is given.
   factory FakeSpreadsheet.withData({
     String title = 'かけいぼ',
     List<List<Object?>> items = const [],
@@ -105,28 +104,27 @@ class FakeSpreadsheet {
       ['現金'],
       ['カード'],
     ],
-    List<List<Object?>>? members,
+    List<List<Object?>> members = const [],
     List<List<Object?>> colors = const [],
   }) => FakeSpreadsheet(title, {
     0: FakeSheet('データ')
-      ..setTable('data', [
+      ..setTable('data', const [
         '日付',
         '内容',
         '大項目',
         '小項目',
         '金額',
         '支払方法',
-        if (members != null) '名前',
+        '名前',
+        'メモ',
       ], items),
     1: FakeSheet('カテゴリ')
       ..setTable('categories', const ['大項目', '小項目'], categories),
     2: FakeSheet('支払方法')
       ..setTable('paymentmethods', const ['支払方法'], paymentMethods),
-    if (members != null) ...{
-      3: FakeSheet('名前')..setTable('members', const ['名前'], members),
-      4: FakeSheet('色')
-        ..setTable('colors', const ['種類', '大項目', '名前', '色'], colors),
-    },
+    3: FakeSheet('名前')..setTable('members', const ['名前'], members),
+    4: FakeSheet('色')
+      ..setTable('colors', const ['種類', '大項目', '名前', '色'], colors),
   });
 
   factory FakeSpreadsheet.fromCreateRequest(Map<String, dynamic> json) =>
@@ -213,32 +211,12 @@ class FakeSpreadsheet {
           );
         case 'sortRange':
           _sortRange(body);
-        case 'insertDimension':
-          final range = body['range'] as Map<String, dynamic>;
-          final cells = sheets[range['sheetId'] as int]!.cells;
-          final column = range['startIndex'] as int;
-          for (final (i, row) in cells.indexed) {
-            if (row.length > column) {
-              cells[i] = [...row]..insert(column, null);
-            }
-          }
         case 'updateDimensionProperties':
           break; // Only changes how the sheet looks.
         case 'updateTable':
           final table = body['table'] as Map<String, dynamic>;
-          if (body['fields'] == 'columnProperties') {
-            final id = int.parse((table['tableId'] as String).split('-').last);
-            sheets[id]!.setDropdowns(table['columnProperties'] as List);
-            break;
-          }
-          final range = table['range'] as Map<String, dynamic>;
-          final sheet = sheets[range['sheetId'] as int]!;
-          sheet.columns = [
-            for (final name in sheet.cells.first.take(
-              range['endColumnIndex'] as int,
-            ))
-              name as String,
-          ];
+          final id = int.parse((table['tableId'] as String).split('-').last);
+          sheets[id]!.setDropdowns(table['columnProperties'] as List);
         case 'repeatCell':
           final range = body['range'] as Map<String, dynamic>;
           final sheet = sheets[range['sheetId'] as int]!;
@@ -382,11 +360,7 @@ class FakeSheet {
   List<List<Object?>> get body => cells.sublist(1);
 
   Map<String, Object?> toJson(int id) => {
-    'properties': {
-      'sheetId': id,
-      'title': title,
-      'gridProperties': {'columnCount': 26},
-    },
+    'properties': {'sheetId': id, 'title': title},
     if (tableName != null)
       'tables': [
         {
