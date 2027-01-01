@@ -58,9 +58,13 @@ class AppDrawer extends StatelessWidget {
     }
 
     return Drawer(
+      // The same as that of the strip in web/index.html.
+      backgroundColor: Theme.of(context).colorScheme.surface,
       child: SafeArea(
+        // On iOS, that strip covers the top 12 pixels of the web version.
+        minimum: const EdgeInsets.only(top: 12.0),
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
           children: [
             for (final file in files)
               ListTile(
