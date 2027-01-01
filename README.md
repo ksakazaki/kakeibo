@@ -114,7 +114,8 @@ matter, and you can add columns of your own.
 
 While you enter the description, the app suggests past items and fills in the
 rest from the one you pick. If a payment recurs with the same amount, it is
-offered both with and without that amount. 続けて追加 saves an item and starts the
+offered both with and without that amount. The amount can be a calculation, such
+as `1,200×3+500`, whose result is rounded to whole yen. 続けて追加 saves an item and starts the
 next one with the same date and name.
 
 ## Changing the order

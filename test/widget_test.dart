@@ -385,6 +385,38 @@ void main() {
     );
   });
 
+  testWidgets('calculates an amount', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('給料'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, '='), findsNothing);
+    await tester.tap(fieldWithHint('金額'));
+    await tester.pumpAndSettle();
+
+    Future<void> press(List<String> keys) async {
+      for (final key in keys) {
+        await tester.tap(find.widgetWithText(TextButton, key));
+        await tester.pump();
+      }
+    }
+
+    String amountText() =>
+        tester.widget<TextField>(fieldWithHint('金額')).controller!.text;
+
+    await press(['C', '1', '2', '00', '5']);
+    await tester.tap(find.bySemanticsLabel('1文字削除'));
+    await press(['×', '3']);
+    expect(amountText(), '1,200×3');
+    await press(['=']);
+    expect(amountText(), '3,600');
+
+    // Saving works without pressing = first.
+    await press(['+', '4', '00']);
+    await tester.tap(find.byTooltip('保存'));
+    await tester.pumpAndSettle();
+    expect(file.items.body.last[4], 4000);
+  });
+
   testWidgets('adds several items in a row', (tester) async {
     await openApp(tester);
     await tester.tap(find.byTooltip('追加'));

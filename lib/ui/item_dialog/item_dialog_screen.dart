@@ -6,6 +6,7 @@ import '../core/amount.dart';
 import '../core/dialogs.dart';
 import '../core/item_card.dart';
 import '../core/item_summary.dart';
+import 'amount_calculator.dart';
 import 'amount_formatter.dart';
 import 'date_field.dart';
 import 'description_field.dart';
@@ -50,6 +51,7 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
   final _descriptionController = TextEditingController();
   final _descriptionFocusNode = FocusNode();
   final _amountController = TextEditingController();
+  final _amountFocusNode = FocusNode();
   final _memoController = TextEditingController();
 
   /// Notifies when the user types something.
@@ -69,6 +71,7 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
   @override
   void initState() {
     super.initState();
+    _amountFocusNode.addListener(_onAmountFocusChanged);
     final item = widget.initialItem;
     _payer = item == null ? widget.defaultPayer : item.payer;
     _date = item?.date ?? DateUtils.dateOnly(DateTime.now());
@@ -89,6 +92,7 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
   void dispose() {
     _descriptionController.dispose();
     _descriptionFocusNode.dispose();
+    _amountFocusNode.dispose();
     _amountController.dispose();
     _memoController.dispose();
     super.dispose();
@@ -96,7 +100,7 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
 
   /// The entered amount, which is negative for an expense.
   int get _amount {
-    final amount = parseAmount(_amountController.text);
+    final amount = calculateAmount(_amountController.text);
     return _isIncome ? amount : -amount;
   }
 
@@ -209,22 +213,38 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: _buildForm(),
+        child: LayoutBuilder(
+          builder: (_, constraints) => Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: _buildForm(),
+                ),
               ),
-            ),
-            ListenableBuilder(
-              listenable: _textChanges,
-              builder: (_, _) => _buildPreview(),
-            ),
-          ],
+              ListenableBuilder(
+                listenable: _textChanges,
+                builder: (_, _) => _buildPreview(),
+              ),
+              ListenableBuilder(
+                listenable: _amountFocusNode,
+                builder: (_, _) => _amountFocusNode.hasFocus
+                    ? AmountCalculator(
+                        controller: _amountController,
+                        maxHeight: constraints.maxHeight / 2,
+                        onClosed: _amountFocusNode.unfocus,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  void _onAmountFocusChanged() {
+    if (!_amountFocusNode.hasFocus) showResult(_amountController);
   }
 
   Widget _buildForm() {
@@ -255,13 +275,15 @@ class _ItemDialogScreenState extends State<ItemDialogScreen> {
         ),
         TextField(
           controller: _amountController,
+          focusNode: _amountFocusNode,
           decoration: const InputDecoration(
             border: InputBorder.none,
             hintText: '金額',
             prefixIcon: Icon(Icons.currency_yen),
           ),
           style: const TextStyle(fontSize: 20.0),
-          keyboardType: TextInputType.number,
+          // The calculator takes its place. A physical keyboard still works.
+          keyboardType: TextInputType.none,
           inputFormatters: [AmountFormatter()],
         ),
         TextField(

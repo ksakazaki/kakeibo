@@ -17,7 +17,32 @@ void main() {
 
   test('accepts an empty field', () => expect(format('').text, ''));
 
-  test('drops everything but digits', () => expect(format('-1a2').text, '12'));
+  test('drops everything that cannot be part of a calculation', () {
+    expect(format('-1a2').text, '12');
+    expect(format('1..5.2').text, '1.52');
+  });
+
+  test('formats calculations', () {
+    expect(format('1200*3+500').text, '1,200×3+500');
+    expect(format('100+-20').text, '100−20');
+    expect(format('100/.5').text, '100÷0.5');
+    expect(format('100+').text, '100+');
+  });
+
+  test('calculates', () {
+    expect(calculateAmount(''), 0);
+    expect(calculateAmount('1,200'), 1200);
+    expect(calculateAmount('1,200×3+500'), 4100);
+    expect(calculateAmount('500+1,200×3−100÷4'), 4075);
+    expect(calculateAmount('1,000×1.08'), 1080);
+    expect(calculateAmount('1,000÷3'), 333);
+    // While the user is still typing.
+    expect(calculateAmount('1,200+'), 1200);
+    expect(calculateAmount('12.'), 12);
+    // Not possible as an amount.
+    expect(calculateAmount('100÷0'), 0);
+    expect(calculateAmount('100−300'), 0);
+  });
 
   test('keeps the cursor in place', () {
     // "1|234" with a 9 typed after the 1.
