@@ -8,7 +8,7 @@
   <meta name="description" content="Googleスプレッドシートで管理する家計簿">
   <!-- Asks search engines not to list the app. -->
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#F8F9FF">
 
   <!-- For the home screen of a phone -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -18,8 +18,38 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <title>かけいぼ</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* The background color of the app, also in manifest.json. */
+    html,
+    body {
+      background-color: #F8F9FF;
+    }
+
+    #top-edge {
+      display: none;
+    }
+
+    /*
+     * iOS blurs the top of a page unless there is a solid, fixed element of more
+     * than 10px at the edge. Only iOS supports the property in the condition.
+     */
+    @supports (-webkit-touch-callout: none) {
+      #top-edge {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 12px;
+        background-color: #F8F9FF;
+        z-index: 1;
+      }
+    }
+  </style>
 </head>
 <body>
+  <div id="top-edge" aria-hidden="true"></div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

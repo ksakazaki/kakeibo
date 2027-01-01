@@ -4,8 +4,8 @@
     "lang": "ja",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
-    "theme_color": "#FFFFFF",
+    "background_color": "#F8F9FF",
+    "theme_color": "#F8F9FF",
     "description": "Googleスプレッドシートで管理する家計簿",
     "prefer_related_applications": false,
     "icons": [
